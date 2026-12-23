@@ -1,0 +1,202 @@
+# Access Policy Configuration
+# This file defines access and redistribution policies for job sources.
+#
+# Required fields:
+#   classification: permitted | disabled | excluded | unverified
+#   access_method: public_api | public_rss | open_data | public_ats | permitted_browser
+#   automation_permission: allowed | denied | conditional
+#   redistribution: status, allowed_fields, attribution, license, obligations
+#   evidence: url, verified_at, verified_by, notes
+#   operating_limits: concurrency, retry_count, timeouts, rate limits
+#   enabled: true/false
+#   policy_version: version identifier
+#
+# LinkedIn and Naukri are automatically excluded and cannot be overridden.
+
+policies:
+  # Daily API source policy
+  example_daily_source:
+    classification: permitted
+    access_method: public_api
+    automation_permission: allowed
+    redistribution:
+      status: allowed_with_attribution
+      allowed_fields:
+        - source_record_id
+        - title
+        - organization
+        - location
+        - canonical_url
+        - description
+        - publication_timestamp
+        - employment_type
+        - compensation
+        - experience
+      attribution_text: "Job data provided by Example Jobs API"
+      attribution_url: "https://example-jobs.com"
+      license: "CC-BY-4.0"
+      obligations:
+        - retain_attribution
+        - non_commercial
+    evidence:
+      url: "https://example-jobs.com/api/terms"
+      verified_at: "2024-01-15"
+      verified_by: "policy-reviewer-001"
+      expiry_date: "2025-01-15"
+      notes: "Verified API terms allow automated collection with attribution"
+    operating_limits:
+      requests_per_minute: 30
+      max_pages: 20
+      max_records: null
+      concurrency: 2
+      retry_count: 3
+      backoff_initial_seconds: 2.0
+      backoff_max_seconds: 30.0
+      timeout_seconds: 30.0
+    enabled: true
+    policy_version: "v1.0"
+
+  # Monthly open-data source policy
+  example_monthly_dataset:
+    classification: permitted
+    access_method: open_data
+    automation_permission: allowed
+    redistribution:
+      status: allowed
+      allowed_fields: null  # All fields allowed for open data
+      attribution_text: "Data sourced from Example Government Open Data Portal"
+      attribution_url: "https://data.example.gov"
+      license: "CC0-1.0"
+      obligations: []
+    evidence:
+      url: "https://data.example.gov/terms"
+      verified_at: "2024-01-10"
+      verified_by: "policy-reviewer-002"
+      notes: "Public domain open data, no restrictions on use"
+    operating_limits:
+      requests_per_minute: null  # No rate limit for bulk download
+      max_pages: null
+      max_records: null
+      concurrency: 1
+      retry_count: 3
+      backoff_initial_seconds: 5.0
+      backoff_max_seconds: 60.0
+      timeout_seconds: 300.0  # Longer timeout for large file download
+    enabled: true
+    policy_version: "v1.0"
+
+  # Company ATS source policy (Greenhouse example)
+  example_greenhouse_company:
+    classification: permitted
+    access_method: public_ats
+    automation_permission: allowed
+    redistribution:
+      status: allowed_with_attribution
+      allowed_fields:
+        - source_record_id
+        - title
+        - organization
+        - location
+        - canonical_url
+        - description
+        - employment_type
+      attribution_text: "Job posted via Greenhouse ATS"
+      license: "varies_by_company"
+      obligations:
+        - retain_attribution
+        - check_company_terms
+    evidence:
+      url: "https://greenhouse.io/api-terms"
+      verified_at: "2024-01-20"
+      verified_by: "policy-reviewer-001"
+      expiry_date: "2025-01-20"
+      notes: "Greenhouse public job board API allows automated collection"
+    operating_limits:
+      requests_per_minute: 20
+      max_pages: 10
+      max_records: null
+      concurrency: 1
+      retry_count: 3
+      backoff_initial_seconds: 2.0
+      backoff_max_seconds: 30.0
+      timeout_seconds: 30.0
+    enabled: true
+    policy_version: "v1.0"
+
+  # On-demand opportunity source policy
+  example_opportunity_source:
+    classification: permitted
+    access_method: public_api
+    automation_permission: allowed
+    redistribution:
+      status: allowed_with_attribution
+      allowed_fields:
+        - source_record_id
+        - title
+        - organization
+        - location
+        - canonical_url
+        - description
+        - publication_timestamp
+        - employment_type
+      attribution_text: "Opportunity data from Example Opportunities"
+      attribution_url: "https://opportunities.example"
+      license: "proprietary"
+      obligations:
+        - retain_attribution
+        - non_commercial
+    evidence:
+      url: "https://opportunities.example/terms"
+      verified_at: "2024-02-01"
+      verified_by: "policy-reviewer-003"
+      notes: "API terms permit collection for non-commercial aggregation"
+    operating_limits:
+      requests_per_minute: 15
+      max_pages: 5
+      max_records: 100
+      concurrency: 1
+      retry_count: 3
+      backoff_initial_seconds: 3.0
+      backoff_max_seconds: 30.0
+      timeout_seconds: 30.0
+    enabled: true
+    policy_version: "v1.0"
+
+  # Configuration-driven extraction source policy
+  example_config_extraction:
+    classification: permitted
+    access_method: public_api
+    automation_permission: allowed
+    redistribution:
+      status: allowed_with_attribution
+      allowed_fields:
+        - source_record_id
+        - title
+        - organization
+        - location
+        - canonical_url
+      attribution_text: "Jobs from Example Job Board"
+      attribution_url: "https://jobs.example.com"
+      license: "proprietary"
+      obligations:
+        - retain_attribution
+    evidence:
+      url: "https://jobs.example.com/robots.txt"
+      verified_at: "2024-02-05"
+      verified_by: "policy-reviewer-001"
+      notes: "Public job board allows crawling per robots.txt"
+    operating_limits:
+      requests_per_minute: 10
+      max_pages: 10
+      max_records: null
+      concurrency: 1
+      retry_count: 3
+      backoff_initial_seconds: 2.0
+      backoff_max_seconds: 30.0
+      timeout_seconds: 30.0
+    enabled: false  # Disabled until extraction profile is configured
+    policy_version: "v1.0"
+
+# Note: LinkedIn and Naukri are automatically excluded by the system
+# and do not need policy entries here. Any attempt to configure them
+# will be rejected.

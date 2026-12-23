@@ -1,0 +1,123 @@
+# Example extraction profile configuration
+# Schema version: 1.0
+
+extraction_profiles:
+  # Example JSON API profile
+  example_json_api_v1:
+    profile_id: example_json_api_v1
+    schema_version: "1.0"
+    content_type: json
+    field_extractors:
+      title:
+        strategy: jsonpath
+        expression: "$.data.jobTitle"
+        required: true
+      organization:
+        strategy: jsonpath
+        expression: "$.data.company.name"
+        required: false
+      location:
+        strategy: jsonpath
+        expression: "$.data.location.city"
+        default: null
+      canonical_url:
+        strategy: jsonpath
+        expression: "$.data.jobUrl"
+        required: true
+      description:
+        strategy: jsonpath
+        expression: "$.data.description"
+        default: null
+      employment_type:
+        strategy: jsonpath
+        expression: "$.data.employmentType"
+        transform: lower
+      source_record_id:
+        strategy: jsonpath
+        expression: "$.data.id"
+        required: true
+    metadata:
+      description: "Example JSON API extraction profile"
+      source_format: "REST API with nested data structure"
+
+  # Example HTML scraping profile
+  example_html_scraper_v1:
+    profile_id: example_html_scraper_v1
+    schema_version: "1.0"
+    content_type: html
+    field_extractors:
+      title:
+        strategy: css_selector
+        expression: ".job-title"
+        required: true
+      organization:
+        strategy: css_selector
+        expression: ".company-name"
+        required: false
+      location:
+        strategy: css_selector
+        expression: ".job-location"
+        default: null
+      description:
+        strategy: css_selector
+        expression: ".job-description"
+        default: null
+      canonical_url:
+        strategy: css_selector
+        expression: "a.job-link[href]"
+        required: false
+    metadata:
+      description: "Example HTML scraping profile with CSS selectors"
+      source_format: "HTML job listing page"
+
+  # Example regex-based profile
+  example_regex_v1:
+    profile_id: example_regex_v1
+    schema_version: "1.0"
+    content_type: text
+    field_extractors:
+      title:
+        strategy: regex
+        expression: "Job Title:\\s*(.+?)\\n"
+        required: true
+      organization:
+        strategy: regex
+        expression: "Company:\\s*(.+?)\\n"
+        required: false
+      location:
+        strategy: regex
+        expression: "Location:\\s*(.+?)\\n"
+        default: null
+      employment_type:
+        strategy: regex
+        expression: "Type:\\s*(full-time|part-time|contract)"
+        transform: lower
+    metadata:
+      description: "Example regex-based extraction for plain text format"
+      source_format: "Structured plain text job posting"
+
+  # Example mixed strategy profile
+  example_mixed_v1:
+    profile_id: example_mixed_v1
+    schema_version: "1.0"
+    content_type: json
+    field_extractors:
+      title:
+        strategy: jsonpath
+        expression: "$.title"
+        required: true
+      source_record_id:
+        strategy: jsonpath
+        expression: "$.id"
+        required: true
+      # Literal values can be used for constant fields
+      collection_source:
+        strategy: literal
+        expression: "example_mixed_source"
+      # Transform example - convert to uppercase
+      location:
+        strategy: jsonpath
+        expression: "$.location"
+        transform: upper
+    metadata:
+      description: "Example profile mixing JSONPath and literal strategies"

@@ -1,0 +1,73 @@
+# Source Configuration
+# This file defines available job sources and their collection modes.
+#
+# Fields:
+#   adapter: The adapter ID to use for this source
+#   modes: List of collection modes (daily, monthly, company_ats, on_demand)
+#   enabled: Whether this source is enabled for collection
+#   extraction_profile: Optional profile name for configuration-driven extraction
+#   metadata: Optional source-specific metadata
+
+sources:
+  # Daily API source - representative example
+  example_daily_source:
+    adapter: example_daily_api
+    modes: [daily, on_demand]
+    enabled: true
+    extraction_profile: null
+    metadata:
+      description: "Example daily job board API"
+      api_base_url: "https://api.example-jobs.com"
+
+  # Monthly open-data source - representative example
+  example_monthly_dataset:
+    adapter: monthly_opendata
+    modes: [monthly]
+    enabled: true
+    extraction_profile: null
+    metadata:
+      description: "Example monthly government job dataset"
+      dataset_url: "https://data.example.gov/jobs/monthly"
+      checksum_available: true
+
+  # Company ATS source - Greenhouse example
+  example_greenhouse_company:
+    adapter: example_greenhouse_ats
+    modes: [company_ats]
+    enabled: true
+    extraction_profile: null
+    metadata:
+      description: "Example Greenhouse ATS integration"
+      ats_provider: "greenhouse"
+
+  # On-demand opportunity source - representative example
+  example_opportunity_source:
+    adapter: example_ondemand_opportunities
+    modes: [on_demand]
+    enabled: true
+    extraction_profile: null
+    metadata:
+      description: "Example on-demand opportunities API"
+      api_endpoint: "https://api.opportunities.example/jobs"
+
+  # Configuration-driven extraction source (requires extraction_profiles.yaml)
+  example_config_extraction:
+    adapter: config_extraction
+    modes: [daily]
+    enabled: false  # Disabled until extraction profile is configured
+    extraction_profile: example_job_board_v1
+    metadata:
+      description: "Example source using configuration-driven extraction"
+      website: "https://jobs.example.com"
+
+  # Excluded sources - cannot be enabled
+  # These are automatically blocked by policy regardless of configuration
+  # linkedin:
+  #   adapter: none
+  #   modes: []
+  #   enabled: false
+  #   
+  # naukri:
+  #   adapter: none
+  #   modes: []
+  #   enabled: false

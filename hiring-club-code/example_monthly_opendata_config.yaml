@@ -1,0 +1,94 @@
+# Example configuration for monthly open-data adapter
+# 
+# IMPORTANT: This source is DISABLED by default.
+# It may only be enabled after:
+# 1. Verification of automation permission from the data provider
+# 2. Verification of redistribution terms and allowed uses
+# 3. Addition of evidence URL and verification date to policy entry
+# 4. Review and approval by policy maintainer
+#
+# DO NOT enable unverified sources or assume public data implies
+# permission for automated collection or redistribution.
+
+sources:
+  # Example: Canada Job Bank Monthly Dataset
+  # This is a PLACEHOLDER - do not use without verification
+  example_canada_job_bank_monthly:
+    adapter: monthly_opendata
+    modes: [monthly]
+    enabled: false  # DISABLED until verified
+    extraction_profile: null
+    adapter_config:
+      dataset_path: "data/monthly/canada_job_bank_2024_01.csv"
+      dataset_version: "2024-01"
+      batch_size: 1000
+      expected_format: "csv"
+      expected_checksum: null  # Set after downloading verified dataset
+      
+  # Example: Generic JSON Open Data Source
+  example_json_opendata_monthly:
+    adapter: monthly_opendata
+    modes: [monthly]
+    enabled: false  # DISABLED until verified
+    extraction_profile: null
+    adapter_config:
+      dataset_path: "data/monthly/jobs_2024_01.json"
+      dataset_version: "2024-01"
+      batch_size: 500
+      expected_format: "json"
+      expected_checksum: null
+
+policies:
+  # PLACEHOLDER policy for Canada Job Bank
+  # DO NOT use this without verification
+  example_canada_job_bank_monthly:
+    classification: unverified  # Must be 'permitted' after verification
+    access_method: open_data
+    automation_permission: unverified  # Must be 'allowed' after verification
+    redistribution:
+      status: unverified  # Must specify after verification
+      allowed_fields: []  # Populate after verification
+      attribution_text: "PLACEHOLDER - Verify required attribution"
+      license: "unknown"
+    evidence:
+      url: "REQUIRED - Add terms of use URL"
+      verified_at: null  # REQUIRED - Add verification date
+      verified_by: null  # REQUIRED - Add reviewer ID
+    operating_limits:
+      requests_per_minute: null  # Not applicable for bulk datasets
+      max_pages: null  # Not applicable for bulk datasets
+      concurrency: 1
+      retry_count: 3
+      backoff_initial_seconds: 2
+      backoff_max_seconds: 30
+    enabled: false  # DISABLED until verified
+    
+  example_json_opendata_monthly:
+    classification: unverified
+    access_method: open_data
+    automation_permission: unverified
+    redistribution:
+      status: unverified
+      allowed_fields: []
+      attribution_text: "PLACEHOLDER"
+      license: "unknown"
+    evidence:
+      url: "REQUIRED"
+      verified_at: null
+      verified_by: null
+    operating_limits:
+      requests_per_minute: null
+      max_pages: null
+      concurrency: 1
+      retry_count: 3
+      backoff_initial_seconds: 2
+      backoff_max_seconds: 30
+    enabled: false
+
+# Notes:
+# 1. Monthly datasets are typically updated once per month
+# 2. Use dataset version tracking to avoid reprocessing
+# 3. Verify checksums when available from source
+# 4. Batch size affects checkpoint granularity for resume
+# 5. All CSV/JSON field mappings should be documented
+# 6. Preserve source-specific fields in source_data

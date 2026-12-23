@@ -1,0 +1,11 @@
+job_id,title,organization,location,url,description,posted_date,employment_type,salary_min,salary_max,currency,experience
+1,Senior Software Engineer,TechCorp Canada,Toronto ON,https://example.com/jobs/1,Design and implement scalable systems,2024-01-15,full_time,100000,150000,CAD,5+ years
+2,Data Scientist,Analytics Inc,Vancouver BC,https://example.com/jobs/2,Build ML models for business insights,2024-01-16,full_time,90000,130000,CAD,3+ years
+3,DevOps Engineer,CloudSystems,Montreal QC,https://example.com/jobs/3,Manage cloud infrastructure and CI/CD,2024-01-17,full_time,95000,140000,CAD,4+ years
+4,Frontend Developer,WebSolutions,Calgary AB,https://example.com/jobs/4,Create responsive web applications,2024-01-18,contract,80000,110000,CAD,2+ years
+5,Backend Engineer,DataFlow Systems,Ottawa ON,https://example.com/jobs/5,Build scalable APIs and services,2024-01-19,full_time,85000,125000,CAD,3+ years
+6,Product Manager,InnovateTech,Toronto ON,https://example.com/jobs/6,Lead product development lifecycle,2024-01-20,full_time,110000,160000,CAD,5+ years
+7,UX Designer,DesignHub,Vancouver BC,https://example.com/jobs/7,Design user-centered digital experiences,2024-01-21,full_time,75000,105000,CAD,3+ years
+8,Security Engineer,CyberSafe,Toronto ON,https://example.com/jobs/8,Implement security best practices,2024-01-22,full_time,100000,145000,CAD,4+ years
+9,Mobile Developer,AppFactory,Montreal QC,https://example.com/jobs/9,Build iOS and Android applications,2024-01-23,full_time,85000,120000,CAD,3+ years
+10,Solutions Architect,EnterpriseTech,Calgary AB,https://example.com/jobs/10,Design enterprise architecture solutions,2024-01-24,full_time,120000,170000,CAD,7+ years

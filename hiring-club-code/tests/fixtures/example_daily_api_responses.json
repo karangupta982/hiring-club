@@ -1,0 +1,75 @@
+{
+  "page_1": {
+    "jobs": [
+      {
+        "id": "job-001",
+        "title": "Senior Software Engineer",
+        "company": "TechCorp",
+        "location": "San Francisco, CA",
+        "description": "We are seeking an experienced software engineer...",
+        "published_at": "2024-01-15T10:00:00Z",
+        "employment_type": "full_time",
+        "salary": "$150,000 - $200,000",
+        "currency": "USD",
+        "salary_min": 150000,
+        "salary_max": 200000,
+        "experience_level": "senior",
+        "tags": ["python", "backend", "cloud"],
+        "remote": true
+      },
+      {
+        "id": "job-002",
+        "title": "Frontend Developer",
+        "organization": "StartupCo",
+        "location": "Remote",
+        "description": "Join our growing team...",
+        "created_at": "2024-01-14T15:30:00Z",
+        "type": "contract",
+        "experience": "mid-level",
+        "skills": ["react", "typescript", "css"]
+      },
+      {
+        "id": "job-003",
+        "title": "Data Scientist",
+        "company": "DataWorks Inc",
+        "location": "New York, NY",
+        "published_at": "2024-01-13T09:00:00Z",
+        "employment_type": "full_time",
+        "salary": "$120,000 - $160,000",
+        "currency": "USD",
+        "salary_min": 120000,
+        "salary_max": 160000
+      }
+    ]
+  },
+  "page_2": {
+    "jobs": [
+      {
+        "id": "job-004",
+        "title": "DevOps Engineer",
+        "company": "CloudSystems",
+        "location": "Austin, TX",
+        "description": "Looking for a DevOps expert...",
+        "published_at": "2024-01-12T14:00:00Z",
+        "employment_type": "full_time",
+        "experience_level": "senior",
+        "tags": ["kubernetes", "terraform", "aws"]
+      },
+      {
+        "id": "job-005",
+        "title": "Product Manager",
+        "company": "ProductCo",
+        "location": "Boston, MA",
+        "published_at": "2024-01-11T11:00:00Z",
+        "employment_type": "full_time",
+        "experience": {
+          "min_years": 5,
+          "level": "senior"
+        }
+      }
+    ]
+  },
+  "page_3_empty": {
+    "jobs": []
+  }
+}

@@ -1,0 +1,183 @@
+# Example GitHub Actions workflow for configuration validation
+# 
+# This workflow demonstrates how to integrate validate_config.py into CI/CD.
+# To use this, copy to .github/workflows/validate-config.yml
+
+name: Validate Configuration
+
+on:
+  push:
+    paths:
+      - 'hiring-club-code/sources.yaml'
+      - 'hiring-club-code/policies.yaml'
+      - 'hiring-club-code/validate_config.py'
+  pull_request:
+    paths:
+      - 'hiring-club-code/sources.yaml'
+      - 'hiring-club-code/policies.yaml'
+      - 'hiring-club-code/validate_config.py'
+  workflow_dispatch:  # Allow manual trigger
+
+jobs:
+  validate:
+    name: Validate Sources and Policies Configuration
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+      
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+      
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyyaml
+      
+      - name: Run configuration validation
+        working-directory: ./hiring-club-code
+        run: |
+          python validate_config.py
+      
+      - name: Upload validation report
+        if: failure()
+        uses: actions/upload-artifact@v3
+        with:
+          name: validation-report
+          path: |
+            hiring-club-code/sources.yaml
+            hiring-club-code/policies.yaml
+          retention-days: 7
+
+  test-validation-script:
+    name: Test Validation Script
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+      
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+      
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyyaml pytest
+      
+      - name: Run validation script tests
+        working-directory: ./hiring-club-code
+        run: |
+          python -m pytest test_validate_config.py -v
+
+---
+# Example GitLab CI configuration
+# To use this, add to .gitlab-ci.yml
+
+.validate_config_template: &validate_config
+  stage: validate
+  image: python:3.11
+  before_script:
+    - pip install pyyaml
+  script:
+    - cd hiring-club-code
+    - python validate_config.py
+  rules:
+    - changes:
+        - hiring-club-code/sources.yaml
+        - hiring-club-code/policies.yaml
+        - hiring-club-code/validate_config.py
+
+validate_configuration:
+  <<: *validate_config
+  only:
+    - merge_requests
+    - main
+
+test_validation_script:
+  stage: test
+  image: python:3.11
+  before_script:
+    - pip install pyyaml pytest
+  script:
+    - cd hiring-club-code
+    - python -m pytest test_validate_config.py -v
+  only:
+    - merge_requests
+    - main
+
+---
+# Example pre-commit hook
+# Save as .git/hooks/pre-commit and chmod +x
+
+#!/bin/bash
+#
+# Pre-commit hook to validate configuration before committing changes
+
+set -e
+
+# Check if configuration files are being committed
+if git diff --cached --name-only | grep -qE '(sources|policies)\.yaml$'; then
+    echo "Configuration files modified, running validation..."
+    
+    cd "$(git rev-parse --show-toplevel)/hiring-club-code"
+    
+    if ! python validate_config.py; then
+        echo ""
+        echo "❌ Configuration validation failed!"
+        echo "Please fix the errors before committing."
+        exit 1
+    fi
+    
+    echo "✅ Configuration validation passed"
+fi
+
+exit 0
+
+---
+# Example Makefile target
+# Add to project Makefile
+
+.PHONY: validate-config
+validate-config:
+	@echo "Validating configuration files..."
+	@cd hiring-club-code && python validate_config.py
+
+.PHONY: test-validation
+test-validation:
+	@echo "Testing validation script..."
+	@cd hiring-club-code && python -m pytest test_validate_config.py -v
+
+.PHONY: ci-checks
+ci-checks: validate-config test-validation
+	@echo "All CI checks passed!"
+
+---
+# Example Docker-based validation
+
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install dependencies
+RUN pip install --no-cache-dir pyyaml pytest
+
+# Copy validation script and tests
+COPY hiring-club-code/validate_config.py .
+COPY hiring-club-code/test_validate_config.py .
+
+# Copy configuration files
+COPY hiring-club-code/sources.yaml .
+COPY hiring-club-code/policies.yaml .
+
+# Run validation
+CMD ["python", "validate_config.py"]
+
+# Build and run:
+# docker build -t config-validator -f Dockerfile.validate .
+# docker run --rm config-validator
