@@ -1,0 +1,28 @@
+{
+  "run_id": "demo-run-3",
+  "timestamp": "2026-12-26T11:03:29.975125",
+  "companies_processed": 1,
+  "summary": {
+    "total_jobs_processed": 320,
+    "new_jobs": 0,
+    "updated_jobs": 5,
+    "skipped_duplicates": 315,
+    "jobs_marked_closed": 50,
+    "companies_processed": 1
+  },
+  "efficiency": {
+    "deduplication_rate": "98.4%",
+    "storage_saved": "98.4%",
+    "jobs_stored": 5,
+    "jobs_skipped": 315
+  },
+  "database": {
+    "total_active_jobs": 1171,
+    "stale_jobs_7d": 0,
+    "stale_jobs_30d": 0
+  },
+  "recommendations": [
+    "High deduplication rate (>80%) - Consider running less frequently",
+    "High job update rate - Jobs are being modified frequently"
+  ]
+}
