@@ -330,3 +330,4 @@ pytest tests/test_extraction_profiles.py -v
 Task 6.4 is complete. The extraction profile system provides a flexible, configuration-driven approach to adding new job sources without code changes. All extraction strategies work correctly, tests pass, and comprehensive documentation is provided.
 
 The system satisfies Requirement 9.4 and enables easier adapter additions without custom code for each source.
+no

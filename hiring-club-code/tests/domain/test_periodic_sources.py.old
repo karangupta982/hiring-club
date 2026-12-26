@@ -1,0 +1,903 @@
+"""Tests for periodic opportunity source coverage domain models."""
+
+import pytest
+from datetime import datetime, timedelta
+
+from job_aggregator.domain.periodic_sources import (
+    # Classification
+    SourceOutcome,
+    PeriodicPlatform,
+    CANONICAL_PERIODIC_SOURCES,
+    
+    # Access
+    AccessMethod,
+    RedistributionScope,
+    AccessEvidence,
+    
+    # Manifest
+    FreshnessState,
+    OperatingLimit,
+    FreshnessRule,
+    SourceEntry,
+    PeriodicSourceManifest,
+    RemovalRecord,
+    
+    # Coverage Run
+    CoverageRunStatus,
+    CollectionGroup,
+    Schedule,
+    CoverageRun,
+    
+    # Execution
+    ExecutionOutcome,
+    SourceExecution,
+    
+    # Reports
+    PeriodicSourceCoverageReport,
+    
+    # Zero request control
+    ZeroRequestDecision,
+    enforce_zero_requests,
+)
+
+
+# ============================================================================
+# Classification Tests
+# ============================================================================
+
+class TestSourceOutcome:
+    """Test source outcome enum."""
+    
+    def test_has_six_outcomes(self):
+        """Must have exactly 6 source outcomes."""
+        values = [e.value for e in SourceOutcome]
+        assert len(values) == 6
+        
+        expected = {
+            "listing_capable", "link_only_talent_pool", "dataset",
+            "partner_only", "prohibited", "evidence_pending"
+        }
+        assert set(values) == expected
+    
+    def test_collection_eligible_outcomes(self):
+        """Identify outcomes that can collect."""
+        eligible = {SourceOutcome.LISTING_CAPABLE, SourceOutcome.DATASET}
+        assert SourceOutcome.LISTING_CAPABLE in eligible
+        assert SourceOutcome.DATASET in eligible
+        assert SourceOutcome.LINK_ONLY_TALENT_POOL not in eligible
+
+
+class TestPeriodicPlatform:
+    """Test periodic platform enum."""
+    
+    def test_has_17_named_platforms(self):
+        """Must define all 17 named platforms."""
+        values = list(PeriodicPlatform)
+        assert len(values) == 17
+    
+    def test_canonical_sources_complete(self):
+        """CANONICAL_PERIODIC_SOURCES must include all platforms."""
+        all_platforms = set(PeriodicPlatform)
+        assert CANONICAL_PERIODIC_SOURCES == all_platforms
+    
+    def test_specific_platforms_present(self):
+        """Check specific required platforms."""
+        assert PeriodicPlatform.OUTLIER in CANONICAL_PERIODIC_SOURCES
+        assert PeriodicPlatform.TOPTAL in CANONICAL_PERIODIC_SOURCES
+        assert PeriodicPlatform.APPEN_CROWDGEN in CANONICAL_PERIODIC_SOURCES
+
+
+# ============================================================================
+# Access Evidence Tests
+# ============================================================================
+
+class TestAccessMethod:
+    """Test access method enum."""
+    
+    def test_has_access_methods(self):
+        """Must define access methods."""
+        values = [e.value for e in AccessMethod]
+        expected = {"public_api", "public_feed", "browser_automation", "dataset_import"}
+        assert set(values) == expected
+
+
+class TestRedistributionScope:
+    """Test redistribution scope enum."""
+    
+    def test_has_four_scopes(self):
+        """Must define 4 redistribution scopes."""
+        values = [e.value for e in RedistributionScope]
+        expected = {"full", "metadata_only", "link_only", "none"}
+        assert set(values) == expected
+
+
+class TestAccessEvidence:
+    """Test access evidence model."""
+    
+    def test_current_evidence(self):
+        """Evidence within review period is current."""
+        verified_date = datetime.now() - timedelta(days=30)
+        evidence = AccessEvidence(
+            source_id="outlier",
+            access_method=AccessMethod.PUBLIC_API,
+            automation_permitted=True,
+            redistribution_scope=RedistributionScope.METADATA_ONLY,
+            verified_date=verified_date,
+            reviewer="policy-team",
+            evidence_reference="https://outlier.ai/terms",
+            review_period_days=90,
+        )
+        
+        assert evidence.is_current()
+        assert evidence.automation_permitted is True
+        assert evidence.redistribution_scope == RedistributionScope.METADATA_ONLY
+    
+    def test_expired_evidence(self):
+        """Evidence beyond review period is expired."""
+        verified_date = datetime.now() - timedelta(days=100)
+        evidence = AccessEvidence(
+            source_id="outlier",
+            access_method=AccessMethod.PUBLIC_API,
+            automation_permitted=True,
+            redistribution_scope=RedistributionScope.FULL,
+            verified_date=verified_date,
+            reviewer="policy-team",
+            evidence_reference="https://outlier.ai/terms",
+            review_period_days=90,
+        )
+        
+        assert not evidence.is_current()
+    
+    def test_evidence_with_restrictions(self):
+        """Evidence can include restrictions."""
+        evidence = AccessEvidence(
+            source_id="toptal",
+            access_method=AccessMethod.BROWSER_AUTOMATION,
+            automation_permitted=True,
+            redistribution_scope=RedistributionScope.LINK_ONLY,
+            verified_date=datetime.now(),
+            reviewer="policy-team",
+            evidence_reference="https://toptal.com/terms",
+            restrictions=("rate_limit:10/min", "no_detail_scraping"),
+        )
+        
+        assert len(evidence.restrictions) == 2
+        assert "rate_limit:10/min" in evidence.restrictions
+
+
+# ============================================================================
+# Source Entry Tests
+# ============================================================================
+
+class TestOperatingLimit:
+    """Test operating limit model."""
+    
+    def test_rate_limit(self):
+        """Define rate limit."""
+        limit = OperatingLimit(
+            limit_type="rate_limit",
+            value="10/minute",
+            description="Maximum 10 requests per minute",
+        )
+        
+        assert limit.limit_type == "rate_limit"
+        assert limit.value == "10/minute"
+
+
+class TestFreshnessRule:
+    """Test freshness rule model."""
+    
+    def test_url_freshness_rule(self):
+        """Define URL freshness check."""
+        rule = FreshnessRule(
+            target="opportunity_url",
+            threshold_days=30,
+            description="Opportunity URL must be verified within 30 days",
+        )
+        
+        assert rule.target == "opportunity_url"
+        assert rule.threshold_days == 30
+
+
+class TestSourceEntry:
+    """Test source entry model."""
+    
+    def test_listing_capable_entry(self):
+        """Source entry for listing-capable source."""
+        evidence = AccessEvidence(
+            source_id="outlier",
+            access_method=AccessMethod.PUBLIC_API,
+            automation_permitted=True,
+            redistribution_scope=RedistributionScope.METADATA_ONLY,
+            verified_date=datetime.now(),
+            reviewer="policy-team",
+            evidence_reference="https://outlier.ai/terms",
+        )
+        
+        entry = SourceEntry(
+            source_id="outlier",
+            source_name="Outlier",
+            source_outcome=SourceOutcome.LISTING_CAPABLE,
+            access_evidence=evidence,
+            evidence_state="current",
+            enabled=True,
+            access_method=AccessMethod.PUBLIC_API,
+            opportunity_url="https://outlier.ai/jobs",
+            redistribution_scope=RedistributionScope.METADATA_ONLY,
+            classification_rationale="Public API available with current evidence",
+        )
+        
+        assert entry.is_collection_eligible()
+        assert entry.has_verified_entry_link()
+        assert entry.source_outcome == SourceOutcome.LISTING_CAPABLE
+    
+    def test_link_only_entry(self):
+        """Source entry for link-only talent pool."""
+        entry = SourceEntry(
+            source_id="toptal",
+            source_name="Toptal",
+            source_outcome=SourceOutcome.LINK_ONLY_TALENT_POOL,
+            evidence_state="current",
+            enabled=False,
+            opportunity_url="https://toptal.com/talent",
+            signup_url="https://toptal.com/apply",
+            redistribution_scope=RedistributionScope.LINK_ONLY,
+            classification_rationale="Entry links verified but no collection permission",
+        )
+        
+        assert not entry.is_collection_eligible()
+        assert entry.has_verified_entry_link()
+        assert entry.opportunity_url is not None
+        assert entry.signup_url is not None
+    
+    def test_partner_only_entry(self):
+        """Source entry for partner-only source."""
+        entry = SourceEntry(
+            source_id="braintrust",
+            source_name="Braintrust",
+            source_outcome=SourceOutcome.PARTNER_ONLY,
+            evidence_state="current",
+            enabled=False,
+            public_info_url="https://braintrust.com",
+            redistribution_scope=RedistributionScope.NONE,
+            classification_rationale="Requires partner agreement",
+        )
+        
+        assert not entry.is_collection_eligible()
+        assert not entry.has_verified_entry_link()
+    
+    def test_prohibited_entry(self):
+        """Source entry for prohibited source."""
+        entry = SourceEntry(
+            source_id="fiverr",
+            source_name="Fiverr",
+            source_outcome=SourceOutcome.PROHIBITED,
+            evidence_state="current",
+            enabled=False,
+            public_info_url="https://fiverr.com",
+            classification_rationale="Terms prohibit automated collection",
+        )
+        
+        assert not entry.is_collection_eligible()
+        assert entry.source_outcome == SourceOutcome.PROHIBITED
+    
+    def test_evidence_pending_entry(self):
+        """Source entry with pending evidence."""
+        entry = SourceEntry(
+            source_id="new-platform",
+            source_name="New Platform",
+            source_outcome=SourceOutcome.EVIDENCE_PENDING,
+            evidence_state="missing",
+            enabled=False,
+            opportunity_url="https://newplatform.com/jobs",
+            classification_rationale="Evidence review not yet completed",
+        )
+        
+        assert not entry.is_collection_eligible()
+        assert entry.evidence_state == "missing"
+    
+    def test_dataset_entry(self):
+        """Source entry for government dataset."""
+        evidence = AccessEvidence(
+            source_id="canada-job-bank-monthly",
+            access_method=AccessMethod.DATASET_IMPORT,
+            automation_permitted=True,
+            redistribution_scope=RedistributionScope.FULL,
+            verified_date=datetime.now(),
+            reviewer="policy-team",
+            evidence_reference="https://open.canada.ca/data/job-bank",
+        )
+        
+        entry = SourceEntry(
+            source_id="canada-job-bank-monthly",
+            source_name="Canada Job Bank Monthly Open Data",
+            source_outcome=SourceOutcome.DATASET,
+            access_evidence=evidence,
+            evidence_state="current",
+            enabled=True,
+            access_method=AccessMethod.DATASET_IMPORT,
+            public_info_url="https://www.jobbank.gc.ca/opendata",
+            redistribution_scope=RedistributionScope.FULL,
+            classification_rationale="Official open data with full redistribution",
+        )
+        
+        assert entry.is_collection_eligible()
+        assert entry.source_outcome == SourceOutcome.DATASET
+    
+    def test_entry_with_collection_groups(self):
+        """Source entry with collection groups."""
+        entry = SourceEntry(
+            source_id="outlier",
+            source_name="Outlier",
+            source_outcome=SourceOutcome.LISTING_CAPABLE,
+            enabled=True,
+            collection_groups=("ai-work", "daily-refresh"),
+        )
+        
+        assert "ai-work" in entry.collection_groups
+        assert "daily-refresh" in entry.collection_groups
+    
+    def test_entry_with_operating_limits(self):
+        """Source entry with operating limits."""
+        entry = SourceEntry(
+            source_id="outlier",
+            source_name="Outlier",
+            source_outcome=SourceOutcome.LISTING_CAPABLE,
+            enabled=True,
+            operating_limits=(
+                OperatingLimit("rate_limit", "10/minute", "API rate limit"),
+                OperatingLimit("page_boundary", 100, "Max 100 pages"),
+            ),
+        )
+        
+        assert len(entry.operating_limits) == 2
+        assert entry.operating_limits[0].limit_type == "rate_limit"
+
+
+# ============================================================================
+# Manifest Tests
+# ============================================================================
+
+class TestPeriodicSourceManifest:
+    """Test periodic source manifest model."""
+    
+    def test_minimal_valid_manifest(self):
+        """Manifest with all required sources."""
+        entries = []
+        
+        # Add all 17 platforms
+        for platform in PeriodicPlatform:
+            entries.append(SourceEntry(
+                source_id=platform.value,
+                source_name=platform.value.title(),
+                source_outcome=SourceOutcome.EVIDENCE_PENDING,
+            ))
+        
+        # Add Canada Job Bank
+        entries.append(SourceEntry(
+            source_id="canada-job-bank-monthly",
+            source_name="Canada Job Bank Monthly",
+            source_outcome=SourceOutcome.DATASET,
+        ))
+        
+        manifest = PeriodicSourceManifest(
+            version="v1.0",
+            source_entries=tuple(entries),
+        )
+        
+        assert len(manifest.source_entries) == 18  # 17 + 1
+        assert manifest.version == "v1.0"
+    
+    def test_manifest_rejects_duplicate_sources(self):
+        """Manifest rejects duplicate source IDs."""
+        entries = [
+            SourceEntry(
+                source_id="outlier",
+                source_name="Outlier",
+                source_outcome=SourceOutcome.LISTING_CAPABLE,
+            ),
+            SourceEntry(
+                source_id="outlier",  # Duplicate!
+                source_name="Outlier 2",
+                source_outcome=SourceOutcome.PARTNER_ONLY,
+            ),
+        ]
+        
+        with pytest.raises(ValueError, match="Duplicate source IDs"):
+            PeriodicSourceManifest(
+                version="v1.0",
+                source_entries=tuple(entries),
+            )
+    
+    def test_manifest_requires_all_platforms(self):
+        """Manifest requires all canonical sources."""
+        # Only include some platforms
+        entries = [
+            SourceEntry(
+                source_id="outlier",
+                source_name="Outlier",
+                source_outcome=SourceOutcome.LISTING_CAPABLE,
+            ),
+        ]
+        
+        with pytest.raises(ValueError, match="Missing required sources"):
+            PeriodicSourceManifest(
+                version="v1.0",
+                source_entries=tuple(entries),
+            )
+    
+    def test_manifest_with_removed_sources(self):
+        """Manifest can track removed sources."""
+        entries = []
+        for platform in PeriodicPlatform:
+            if platform != PeriodicPlatform.OUTLIER:  # Remove outlier
+                entries.append(SourceEntry(
+                    source_id=platform.value,
+                    source_name=platform.value.title(),
+                    source_outcome=SourceOutcome.EVIDENCE_PENDING,
+                ))
+        
+        entries.append(SourceEntry(
+            source_id="canada-job-bank-monthly",
+            source_name="Canada Job Bank",
+            source_outcome=SourceOutcome.DATASET,
+        ))
+        
+        removal = RemovalRecord(
+            source_id="outlier",
+            rationale="Platform shut down",
+            approval_reference="APPROVAL-2024-001",
+            effective_version="v2.0",
+        )
+        
+        manifest = PeriodicSourceManifest(
+            version="v2.0",
+            source_entries=tuple(entries),
+            removed_sources=("outlier",),
+            removal_records=(removal,),
+        )
+        
+        assert "outlier" in manifest.removed_sources
+        assert len(manifest.removal_records) == 1
+    
+    def test_get_entry(self):
+        """Get entry by source ID."""
+        entries = []
+        for platform in PeriodicPlatform:
+            entries.append(SourceEntry(
+                source_id=platform.value,
+                source_name=platform.value.title(),
+                source_outcome=SourceOutcome.EVIDENCE_PENDING,
+            ))
+        entries.append(SourceEntry(
+            source_id="canada-job-bank-monthly",
+            source_name="Canada Job Bank",
+            source_outcome=SourceOutcome.DATASET,
+        ))
+        
+        manifest = PeriodicSourceManifest(
+            version="v1.0",
+            source_entries=tuple(entries),
+        )
+        
+        outlier = manifest.get_entry("outlier")
+        assert outlier is not None
+        assert outlier.source_id == "outlier"
+        
+        missing = manifest.get_entry("nonexistent")
+        assert missing is None
+    
+    def test_count_by_outcome(self):
+        """Count sources by outcome."""
+        # Create all required entries
+        entries = []
+        
+        # Add all 17 platforms with various outcomes
+        platform_list = list(PeriodicPlatform)
+        entries.append(SourceEntry(platform_list[0].value, "P1", SourceOutcome.LISTING_CAPABLE))
+        entries.append(SourceEntry(platform_list[1].value, "P2", SourceOutcome.LISTING_CAPABLE))
+        entries.append(SourceEntry(platform_list[2].value, "P3", SourceOutcome.LINK_ONLY_TALENT_POOL))
+        entries.append(SourceEntry(platform_list[3].value, "P4", SourceOutcome.PARTNER_ONLY))
+        entries.append(SourceEntry(platform_list[4].value, "P5", SourceOutcome.PROHIBITED))
+        entries.append(SourceEntry(platform_list[5].value, "P6", SourceOutcome.EVIDENCE_PENDING))
+        entries.append(SourceEntry(platform_list[6].value, "P7", SourceOutcome.EVIDENCE_PENDING))
+        
+        # Add remaining platforms
+        for i in range(7, 17):
+            entries.append(SourceEntry(
+                platform_list[i].value,
+                f"P{i+1}",
+                SourceOutcome.EVIDENCE_PENDING,
+            ))
+        
+        # Add Canada Job Bank as dataset
+        entries.append(SourceEntry(
+            "canada-job-bank-monthly",
+            "Canada Job Bank",
+            SourceOutcome.DATASET,
+        ))
+        
+        manifest = PeriodicSourceManifest(
+            version="v1.0",
+            source_entries=tuple(entries),
+        )
+        
+        counts = manifest.count_by_outcome()
+        assert counts[SourceOutcome.LISTING_CAPABLE] == 2
+        assert counts[SourceOutcome.LINK_ONLY_TALENT_POOL] == 1
+        assert counts[SourceOutcome.PARTNER_ONLY] == 1
+        assert counts[SourceOutcome.PROHIBITED] == 1
+        assert counts[SourceOutcome.EVIDENCE_PENDING] >= 10
+        assert counts[SourceOutcome.DATASET] == 1
+
+
+# ============================================================================
+# Coverage Run Tests
+# ============================================================================
+
+class TestCollectionGroup:
+    """Test collection group model."""
+    
+    def test_group_definition(self):
+        """Define collection group."""
+        group = CollectionGroup(
+            group_id="ai-work",
+            group_name="AI Work Platforms",
+            source_ids=("outlier", "data-annotation", "alignerr"),
+            description="Platforms for AI training and annotation work",
+        )
+        
+        assert len(group.source_ids) == 3
+        assert "outlier" in group.source_ids
+
+
+class TestSchedule:
+    """Test schedule model."""
+    
+    def test_source_schedule(self):
+        """Schedule for single source."""
+        schedule = Schedule(
+            schedule_id="outlier-daily",
+            target="outlier",
+            target_type="source",
+            cron_expression="0 0 * * *",  # Daily at midnight
+            enabled=True,
+        )
+        
+        assert schedule.target == "outlier"
+        assert schedule.target_type == "source"
+        assert schedule.enabled is True
+    
+    def test_group_schedule(self):
+        """Schedule for collection group."""
+        schedule = Schedule(
+            schedule_id="ai-work-weekly",
+            target="ai-work",
+            target_type="group",
+            cron_expression="0 0 * * 0",  # Weekly on Sunday
+        )
+        
+        assert schedule.target_type == "group"
+
+
+class TestCoverageRun:
+    """Test coverage run model."""
+    
+    def test_manual_run(self):
+        """Manual coverage run."""
+        run = CoverageRun(
+            run_id="run-2024-001",
+            target_sources=("outlier", "toptal"),
+            triggered_by="manual",
+        )
+        
+        assert run.status == CoverageRunStatus.QUEUED
+        assert len(run.target_sources) == 2
+    
+    def test_scheduled_run(self):
+        """Scheduled coverage run."""
+        run = CoverageRun(
+            run_id="run-2024-002",
+            target_sources=("outlier",),
+            triggered_by="schedule:outlier-daily",
+            status=CoverageRunStatus.RUNNING,
+            started_at=datetime.now(),
+        )
+        
+        assert run.status == CoverageRunStatus.RUNNING
+        assert run.triggered_by.startswith("schedule:")
+
+
+# ============================================================================
+# Execution Tests
+# ============================================================================
+
+class TestSourceExecution:
+    """Test source execution model."""
+    
+    def test_successful_collection(self):
+        """Successful collection execution."""
+        execution = SourceExecution(
+            source_id="outlier",
+            run_id="run-2024-001",
+            outcome=ExecutionOutcome.COLLECTED,
+            outcome_reason="Successfully collected listings",
+            records_discovered=50,
+            records_collected=50,
+            records_accepted=48,
+            records_rejected=2,
+            freshness_state=FreshnessState.FRESH,
+            evidence_version="v1.0",
+            access_method_used=AccessMethod.PUBLIC_API,
+            completed_at=datetime.now(),
+        )
+        
+        assert execution.outcome == ExecutionOutcome.COLLECTED
+        assert execution.records_accepted == 48
+        assert execution.freshness_state == FreshnessState.FRESH
+    
+    def test_zero_records_execution(self):
+        """Source verified but no current records."""
+        execution = SourceExecution(
+            source_id="toptal",
+            run_id="run-2024-001",
+            outcome=ExecutionOutcome.ZERO_RECORDS,
+            outcome_reason="No current openings",
+            records_discovered=0,
+            records_collected=0,
+            records_accepted=0,
+            freshness_state=FreshnessState.FRESH,
+            completed_at=datetime.now(),
+        )
+        
+        assert execution.outcome == ExecutionOutcome.ZERO_RECORDS
+        assert execution.records_accepted == 0
+    
+    def test_link_only_execution(self):
+        """Link-only execution."""
+        execution = SourceExecution(
+            source_id="braintrust",
+            run_id="run-2024-001",
+            outcome=ExecutionOutcome.LINK_ONLY,
+            outcome_reason="Entry link verified, no collection permission",
+            freshness_state=FreshnessState.FRESH,
+            completed_at=datetime.now(),
+        )
+        
+        assert execution.outcome == ExecutionOutcome.LINK_ONLY
+    
+    def test_blocked_execution(self):
+        """Blocked by CAPTCHA."""
+        execution = SourceExecution(
+            source_id="fiverr",
+            run_id="run-2024-001",
+            outcome=ExecutionOutcome.ACCESS_BLOCKED,
+            outcome_reason="CAPTCHA detected",
+            error_message="hCaptcha challenge presented",
+            completed_at=datetime.now(),
+        )
+        
+        assert execution.outcome == ExecutionOutcome.ACCESS_BLOCKED
+        assert execution.error_message is not None
+    
+    def test_disabled_execution(self):
+        """Source not enabled."""
+        execution = SourceExecution(
+            source_id="new-platform",
+            run_id="run-2024-001",
+            outcome=ExecutionOutcome.DISABLED,
+            outcome_reason="Source not enabled for collection",
+        )
+        
+        assert execution.outcome == ExecutionOutcome.DISABLED
+
+
+# ============================================================================
+# Report Tests
+# ============================================================================
+
+class TestPeriodicSourceCoverageReport:
+    """Test periodic source coverage report model."""
+    
+    def test_minimal_report(self):
+        """Minimal valid report."""
+        report = PeriodicSourceCoverageReport(
+            run_id="run-2024-001",
+            manifest_version="v1.0",
+            total_tracked_sources=18,
+            listing_capable_count=5,
+            link_only_count=3,
+            dataset_count=1,
+            partner_only_count=4,
+            prohibited_count=2,
+            evidence_pending_count=3,
+        )
+        
+        # Counts should sum correctly
+        assert 5 + 3 + 1 + 4 + 2 + 3 == 18
+    
+    def test_report_with_executions(self):
+        """Report with execution details."""
+        exec1 = SourceExecution(
+            source_id="outlier",
+            run_id="run-2024-001",
+            outcome=ExecutionOutcome.COLLECTED,
+            records_accepted=48,
+        )
+        
+        exec2 = SourceExecution(
+            source_id="toptal",
+            run_id="run-2024-001",
+            outcome=ExecutionOutcome.LINK_ONLY,
+        )
+        
+        report = PeriodicSourceCoverageReport(
+            run_id="run-2024-001",
+            manifest_version="v1.0",
+            total_tracked_sources=18,
+            listing_capable_count=5,
+            link_only_count=3,
+            dataset_count=1,
+            partner_only_count=4,
+            prohibited_count=2,
+            evidence_pending_count=3,
+            sources_executed=2,
+            sources_collected=1,
+            sources_link_only=1,
+            total_records_accepted=48,
+            source_executions=(exec1, exec2),
+        )
+        
+        assert len(report.source_executions) == 2
+        assert report.total_records_accepted == 48
+    
+    def test_report_validates_classification_sum(self):
+        """Report rejects mismatched classification counts."""
+        with pytest.raises(ValueError, match="Classification counts"):
+            PeriodicSourceCoverageReport(
+                run_id="run-2024-001",
+                manifest_version="v1.0",
+                total_tracked_sources=18,
+                listing_capable_count=5,
+                link_only_count=3,
+                dataset_count=1,
+                partner_only_count=4,
+                prohibited_count=2,
+                evidence_pending_count=2,  # Should be 3
+            )
+    
+    def test_report_validates_execution_sum(self):
+        """Report rejects mismatched execution counts."""
+        with pytest.raises(ValueError, match="Execution outcome counts"):
+            PeriodicSourceCoverageReport(
+                run_id="run-2024-001",
+                manifest_version="v1.0",
+                total_tracked_sources=18,
+                listing_capable_count=18,
+                sources_executed=5,
+                sources_collected=2,
+                sources_link_only=1,
+                # Only 3 accounted for, should be 5
+            )
+
+
+# ============================================================================
+# Zero Request Control Tests
+# ============================================================================
+
+class TestZeroRequestControl:
+    """Test zero request enforcement."""
+    
+    def test_enforce_disabled_source(self):
+        """Disabled source should enforce zero requests."""
+        entry = SourceEntry(
+            source_id="outlier",
+            source_name="Outlier",
+            source_outcome=SourceOutcome.LISTING_CAPABLE,
+            enabled=False,
+        )
+        
+        decision = enforce_zero_requests(entry)
+        assert decision is not None
+        assert decision.reason == "disabled"
+        assert decision.request_count_permitted == 0
+    
+    def test_enforce_partner_only(self):
+        """Partner-only source should enforce zero requests."""
+        entry = SourceEntry(
+            source_id="braintrust",
+            source_name="Braintrust",
+            source_outcome=SourceOutcome.PARTNER_ONLY,
+            enabled=False,
+        )
+        
+        decision = enforce_zero_requests(entry)
+        assert decision is not None
+        assert decision.reason == "partner_only"
+    
+    def test_enforce_prohibited(self):
+        """Prohibited source should enforce zero requests."""
+        entry = SourceEntry(
+            source_id="fiverr",
+            source_name="Fiverr",
+            source_outcome=SourceOutcome.PROHIBITED,
+            enabled=False,
+        )
+        
+        decision = enforce_zero_requests(entry)
+        assert decision is not None
+        assert decision.reason == "prohibited"
+    
+    def test_enforce_evidence_pending(self):
+        """Evidence-pending source should enforce zero requests."""
+        entry = SourceEntry(
+            source_id="new-platform",
+            source_name="New Platform",
+            source_outcome=SourceOutcome.EVIDENCE_PENDING,
+            enabled=False,
+        )
+        
+        decision = enforce_zero_requests(entry)
+        assert decision is not None
+        assert decision.reason == "evidence_pending"
+    
+    def test_enforce_link_only(self):
+        """Link-only source should enforce zero requests."""
+        entry = SourceEntry(
+            source_id="toptal",
+            source_name="Toptal",
+            source_outcome=SourceOutcome.LINK_ONLY_TALENT_POOL,
+            enabled=True,  # Even if enabled
+        )
+        
+        decision = enforce_zero_requests(entry)
+        assert decision is not None
+        assert decision.reason == "link_only"
+    
+    def test_collection_allowed(self):
+        """Listing-capable enabled source allows collection."""
+        evidence = AccessEvidence(
+            source_id="outlier",
+            access_method=AccessMethod.PUBLIC_API,
+            automation_permitted=True,
+            redistribution_scope=RedistributionScope.METADATA_ONLY,
+            verified_date=datetime.now(),
+            reviewer="policy-team",
+            evidence_reference="https://outlier.ai/terms",
+        )
+        
+        entry = SourceEntry(
+            source_id="outlier",
+            source_name="Outlier",
+            source_outcome=SourceOutcome.LISTING_CAPABLE,
+            access_evidence=evidence,
+            evidence_state="current",
+            enabled=True,
+        )
+        
+        decision = enforce_zero_requests(entry)
+        assert decision is None  # Collection allowed
+    
+    def test_dataset_allowed(self):
+        """Dataset source allows import."""
+        evidence = AccessEvidence(
+            source_id="canada-job-bank-monthly",
+            access_method=AccessMethod.DATASET_IMPORT,
+            automation_permitted=True,
+            redistribution_scope=RedistributionScope.FULL,
+            verified_date=datetime.now(),
+            reviewer="policy-team",
+            evidence_reference="https://open.canada.ca/data/job-bank",
+        )
+        
+        entry = SourceEntry(
+            source_id="canada-job-bank-monthly",
+            source_name="Canada Job Bank",
+            source_outcome=SourceOutcome.DATASET,
+            access_evidence=evidence,
+            evidence_state="current",
+            enabled=True,
+        )
+        
+        decision = enforce_zero_requests(entry)
+        assert decision is None  # Import allowed
