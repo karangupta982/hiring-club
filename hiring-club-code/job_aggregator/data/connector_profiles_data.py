@@ -6,7 +6,6 @@ job board sources.
 
 from job_aggregator.domain.connector_profiles import (
     APIConnectorProfile,
-    ConnectorCapabilities,
 )
 
 
@@ -21,7 +20,7 @@ REMOTE_OK_PROFILE = APIConnectorProfile(
     access_method="api",
     pagination_strategy="page",
     base_url="https://remoteok.com/api",
-    listing_endpoint="",  # Base URL is the listing endpoint
+    listing_endpoint="/",  # Base URL is the listing endpoint, use "/" for validation
     results_path="$[*]",  # JSON array at root (skip first "legal" entry)
     
     # Pagination
@@ -68,7 +67,7 @@ USAJOBS_PROFILE = APIConnectorProfile(
     access_method="api",
     pagination_strategy="page",
     base_url="https://data.usajobs.gov/api/search",
-    listing_endpoint="",
+    listing_endpoint="/",  # Use "/" for validation
     results_path="$.SearchResult.SearchResultItems[*].MatchedObjectDescriptor",
     
     # Pagination

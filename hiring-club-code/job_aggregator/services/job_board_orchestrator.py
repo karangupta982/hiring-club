@@ -12,6 +12,8 @@ from job_aggregator.domain.evidence import AccessEvidenceRecord, SourceContractT
 from job_aggregator.domain.source_classification import CandidateClassification
 from job_aggregator.services.evidence_service import EvidenceService, PolicyOutcome
 from job_aggregator.services.coverage_reporter import generate_coverage_json
+from job_aggregator.services.http_connector import create_http_connector
+from job_aggregator.data.connector_profiles_data import get_profile_for_source
 
 
 @dataclass(frozen=True)
@@ -53,6 +55,8 @@ class JobBoardOrchestrator:
         manifest: CoverageManifest,
         evidence_records: dict[str, AccessEvidenceRecord],
         contract_tests: dict[str, SourceContractTestRecord],
+        credentials: dict[str, str] | None = None,
+        max_pages_per_source: int | None = None,
     ):
         self.manifest = manifest
         self.evidence_service = EvidenceService(
@@ -60,6 +64,8 @@ class JobBoardOrchestrator:
         )
         self.evidence_records = evidence_records
         self.contract_tests = contract_tests
+        self.credentials = credentials or {}
+        self.max_pages_per_source = max_pages_per_source
     
     def run_job_board_collection(
         self,
@@ -112,25 +118,47 @@ class JobBoardOrchestrator:
             if decision.enabled:
                 sources_enabled += 1
                 
-                # Execute collection (placeholder - would call actual connector)
+                # Execute HTTP collection using real connector
                 try:
-                    # In real implementation, would:
-                    # 1. Get connector profile
-                    # 2. Construct transport with limits
-                    # 3. Run collection
-                    # 4. Validate findings
+                    # Get connector profile for source
+                    profile = get_profile_for_source(source_id)
                     
-                    # For now, record placeholder result
-                    result = {
-                        "status": "complete",
-                        "timestamp": datetime.now().isoformat(),
-                        "jobs_collected": 0,  # Would be real count
-                        "pages_fetched": 0,
-                    }
-                    run_results[source_id] = result
+                    if profile:
+                        # Create HTTP connector with profile
+                        connector = create_http_connector(
+                            profile,
+                            credentials=self.credentials,
+                            max_pages=self.max_pages_per_source,
+                        )
+                        
+                        # Run collection
+                        collection_result = connector.collect()
+                        
+                        if collection_result.success:
+                            result = {
+                                "status": "complete",
+                                "timestamp": datetime.now().isoformat(),
+                                "jobs_collected": collection_result.records_collected,
+                                "pages_fetched": collection_result.pages_fetched,
+                                "duration_ms": collection_result.duration_ms,
+                            }
+                            run_results[source_id] = result
+                            total_jobs_collected += collection_result.records_collected
+                            sources_succeeded += 1
+                        else:
+                            errors.append(f"Source {source_id} collection failed: {collection_result.errors}")
+                            sources_failed += 1
+                    else:
+                        # No profile available - skip
+                        result = {
+                            "status": "skipped",
+                            "reason": "no_profile",
+                            "timestamp": datetime.now().isoformat(),
+                        }
+                        run_results[source_id] = result
+                        sources_succeeded += 1  # Skipped counts as success
                     
                     sources_executed += 1
-                    sources_succeeded += 1
                     
                 except Exception as e:
                     errors.append(f"Source {source_id} failed: {str(e)}")
@@ -175,6 +203,8 @@ def run_job_board_collection(
     contract_tests: dict[str, SourceContractTestRecord],
     source_selection: list[str] | None = None,
     run_mode: Literal["all_enabled", "specific"] = "all_enabled",
+    credentials: dict[str, str] | None = None,
+    max_pages_per_source: int | None = None,
 ) -> JobBoardCollectionResult:
     """Convenience function to run job board collection.
     
@@ -184,9 +214,13 @@ def run_job_board_collection(
         contract_tests: Contract test registry
         source_selection: Optional specific sources
         run_mode: "all_enabled" or "specific"
+        credentials: Optional API credentials
+        max_pages_per_source: Optional max pages per source
     
     Returns:
         JobBoardCollectionResult
     """
-    orchestrator = JobBoardOrchestrator(manifest, evidence_records, contract_tests)
+    orchestrator = JobBoardOrchestrator(
+        manifest, evidence_records, contract_tests, credentials, max_pages_per_source
+    )
     return orchestrator.run_job_board_collection(source_selection, run_mode)
